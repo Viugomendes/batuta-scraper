@@ -26,8 +26,8 @@ module.exports = async (req, res) => {
   if (
     typeof url !== 'string' ||
     parsedUrl.protocol !== 'https:' ||
-    !['cifraclub.com.br', 'www.cifraclub.com.br'].includes(parsedUrl.hostname.toLowerCase()) ||
-    !/^\/@[^/]+\/repertorio\/\d+/.test(parsedUrl.pathname)
+    !['cifraclub.com', 'www.cifraclub.com', 'cifraclub.com.br', 'www.cifraclub.com.br'].includes(parsedUrl.hostname.toLowerCase()) ||
+    !/^\/(?:@[^/]+\/repertorio\/\d+|musico\/\d+\/repertorio\/\d+)/i.test(parsedUrl.pathname)
   ) {
     return res.status(400).json({ error: 'Se requiere una URL de lista (repertorio) de Cifra Club' });
   }
