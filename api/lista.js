@@ -1,0 +1,71 @@
+const axios = require('axios');
+const cheerio = require('cheerio');
+
+const JINA = 'https://r.jina.ai/';
+
+module.exports = async (req, res) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  res.setHeader('Vary', 'Origin');
+  if (req.method === 'OPTIONS') return res.status(204).end();
+
+  if (req.method !== 'GET') {
+    return res.status(405).json({ error: 'Solo se permiten peticiones GET' });
+  }
+
+  const url = req.query.url;
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(url);
+  } catch {
+    return res.status(400).json({ error: 'Se requiere una URL de lista (repertorio) de Cifra Club' });
+  }
+
+  if (
+    typeof url !== 'string' ||
+    parsedUrl.protocol !== 'https:' ||
+    !['cifraclub.com.br', 'www.cifraclub.com.br'].includes(parsedUrl.hostname.toLowerCase()) ||
+    !/^\/@[^/]+\/repertorio\/\d+/.test(parsedUrl.pathname)
+  ) {
+    return res.status(400).json({ error: 'Se requiere una URL de lista (repertorio) de Cifra Club' });
+  }
+
+  try {
+    const headers = {
+      'X-Return-Format': 'html',
+      'X-Respond-With': 'html',
+      'X-Timeout': '25'
+    };
+    if (process.env.JINA_KEY) headers.Authorization = 'Bearer ' + process.env.JINA_KEY;
+
+    const { data } = await axios.get(JINA + url, { headers, timeout: 28000 });
+    const cuerpo = String(data || '');
+    if (!cuerpo.trim() || !/<(?:!doctype\s+html|html)(?:[\s>])/i.test(cuerpo)) {
+      return res.status(502).json({
+        error: 'Jina no devolvió la página de la lista',
+        debug: { inicio: cuerpo.slice(0, 200) }
+      });
+    }
+
+    const $ = cheerio.load(cuerpo);
+    $('script, style, noscript, iframe, svg').remove();
+    const nombre = $('h1')
+      .filter((_, element) => $(element).text().trim())
+      .first()
+      .text()
+      .trim()
+      .slice(0, 60)
+      .trim();
+
+    return res.status(200).json({ nombre, html: $.html(), enlace: url });
+  } catch (error) {
+    return res.status(502).json({
+      error: 'No se pudo leer la lista a través de Jina',
+      status: error.response ? error.response.status : null,
+      code: error.code || null,
+      message: error.message
+    });
+  }
+};
