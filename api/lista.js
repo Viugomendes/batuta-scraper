@@ -59,26 +59,34 @@ module.exports = async (req, res) => {
       .replace(/\s+/g, ' ')
       .trim();
     const esUsuario = texto => /add to friends|•\s*\d+\s*m[uú]sicas/i.test(texto);
-    const NAV = /^(menu principal|todos artistas|m[uú]sicas|em alta|estilos|novidades|videos|ferramentas|afinador|metr[oó]nomo|dicion[aá]rio|comunidade|entrar|enviar|pedir|assinaturas|sobre|baixe|idioma|apar[eê]ncia|siga|mais m[uú]sica|studio sol|fechado|fechar an[uú]ncio)$/i;
-    let nombre = '';
-    for (const el of $('h1, h2, h3, h4').toArray()) {
-      const texto = $(el).text();
-      const t = limpia(texto);
-      if (!t || t.length < 2 || t.length > 60 || NAV.test(t)) continue;
-      const vecinos = [$(el).next().text(), $(el).parent().next().text()];
-      const siguiente = vecinos.join(' ');
-      const seguidoSoloPorCantidad = vecinos.some(vecino =>
-        /•\s*\d+\s*m[uú]sicas/i.test(vecino) && !limpia(vecino)
-      );
-      if (
-        esUsuario(texto) ||
-        /add to friends/i.test(siguiente) ||
-        seguidoSoloPorCantidad
-      ) continue;
-      nombre = t;
-      break;
+    const NAV = /^(cifra club|menu principal|todos artistas|m[uú]sicas|em alta|estilos|novidades|videos|ferramentas|afinador|metr[oó]nomo|dicion[aá]rio|comunidade|entrar|enviar|pedir|assinaturas|sobre|baixe|idioma|apar[eê]ncia|siga|mais m[uú]sica|studio sol|fechado|fechar an[uú]ncio)$/i;
+    const esNombreValido = texto => texto.length > 1 && texto.length <= 60 && !NAV.test(texto) && !esUsuario(texto);
+    let nombre = limpia($('#span_bread').text());
+    if (!esNombreValido(nombre)) nombre = '';
+
+    const addFriends = $('button').filter((_, el) => /add to friends/i.test($(el).text())).first();
+    if (!nombre && addFriends.length) {
+      const elementos = $('*').toArray();
+      const posiciones = new Map(elementos.map((el, index) => [el, index]));
+      const posicionAddFriends = posiciones.get(addFriends[0]);
+      for (const el of $('h2, h3, h4').toArray()) {
+        if (posiciones.get(el) <= posicionAddFriends) continue;
+        const t = limpia($(el).text());
+        if (!esNombreValido(t)) continue;
+        nombre = t;
+        break;
+      }
     }
-    if (!nombre) nombre = limpia($('h1').first().text()).slice(0, 60);
+
+    if (!nombre && !addFriends.length) {
+      for (const el of $('h1').toArray()) {
+        const t = limpia($(el).text());
+        if (!esNombreValido(t)) continue;
+        nombre = t;
+        break;
+      }
+    }
+    if (!nombre) nombre = 'Lista de Cifra Club';
 
     return res.status(200).json({ nombre, html: $.html(), enlace: url });
   } catch (error) {
