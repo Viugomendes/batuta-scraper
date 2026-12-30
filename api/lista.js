@@ -51,13 +51,12 @@ module.exports = async (req, res) => {
 
     const $ = cheerio.load(cuerpo);
     $('script, style, noscript, iframe, svg').remove();
-    const nombre = $('h1')
+    const nombreH1 = $('h1')
       .filter((_, element) => $(element).text().trim())
       .first()
       .text()
-      .trim()
-      .slice(0, 60)
       .trim();
+    const nombre = ($('#span_bread').text().trim() || nombreH1).slice(0, 60).trim();
 
     return res.status(200).json({ nombre, html: $.html(), enlace: url });
   } catch (error) {
