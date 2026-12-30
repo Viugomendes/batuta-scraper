@@ -51,12 +51,34 @@ module.exports = async (req, res) => {
 
     const $ = cheerio.load(cuerpo);
     $('script, style, noscript, iframe, svg').remove();
-    const nombreH1 = $('h1')
-      .filter((_, element) => $(element).text().trim())
-      .first()
-      .text()
+    const limpia = texto => String(texto || '')
+      .replace(/add to friends/gi, '')
+      .replace(/•\s*\d+\s*m[uú]sicas/gi, '')
+      .replace(/opções/gi, '')
+      .replace(/salvar\s+compartilhar/gi, '')
+      .replace(/\s+/g, ' ')
       .trim();
-    const nombre = ($('#span_bread').text().trim() || nombreH1).slice(0, 60).trim();
+    const esUsuario = texto => /add to friends|•\s*\d+\s*m[uú]sicas/i.test(texto);
+    const NAV = /^(menu principal|todos artistas|m[uú]sicas|em alta|estilos|novidades|videos|ferramentas|afinador|metr[oó]nomo|dicion[aá]rio|comunidade|entrar|enviar|pedir|assinaturas|sobre|baixe|idioma|apar[eê]ncia|siga|mais m[uú]sica|studio sol|fechado|fechar an[uú]ncio)$/i;
+    let nombre = '';
+    for (const el of $('h1, h2, h3, h4').toArray()) {
+      const texto = $(el).text();
+      const t = limpia(texto);
+      if (!t || t.length < 2 || t.length > 60 || NAV.test(t)) continue;
+      const vecinos = [$(el).next().text(), $(el).parent().next().text()];
+      const siguiente = vecinos.join(' ');
+      const seguidoSoloPorCantidad = vecinos.some(vecino =>
+        /•\s*\d+\s*m[uú]sicas/i.test(vecino) && !limpia(vecino)
+      );
+      if (
+        esUsuario(texto) ||
+        /add to friends/i.test(siguiente) ||
+        seguidoSoloPorCantidad
+      ) continue;
+      nombre = t;
+      break;
+    }
+    if (!nombre) nombre = limpia($('h1').first().text()).slice(0, 60);
 
     return res.status(200).json({ nombre, html: $.html(), enlace: url });
   } catch (error) {
